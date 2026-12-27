@@ -2,21 +2,18 @@ import streamlit as st
 import pandas as pd
 import joblib
 import numpy as np
-from pathlib import Path
+
+from detection import (
+    DEFAULT_MODEL_PATH,
+    load_model_bundle,
+    prepare_measurements,
+    score_measurements,
+)
 
 @st.cache_data(max_entries=2, show_spinner="Running saved detectors...")
+@st.cache_data(max_entries=2, show_spinner="Running saved detectors...")
 def calculate_scores(measurements, _bundle, model_version):
-    isolation_data = _bundle["if_preprocess"].transform(measurements)
-    forest_data = _bundle["rf_preprocess"].transform(measurements)
-    forest = _bundle["random_forest"]
-    attack_class_index = list(forest.classes_).index(1)
-
-    scores = {
-        "random_forest": forest.predict_proba(forest_data)[:, attack_class_index],
-        "isolation_forest": (-_bundle["isolation_forest"].score_samples(isolation_data)),
-        "simple_rule": np.abs(isolation_data).max(axis=1)
-    }
-    return scores
+    return score_measurements(measurements, _bundle)
 
 st.set_page_config(
     page_title="Network Guard", 
@@ -65,64 +62,38 @@ if uploaded_file is not None:
 
     if input_mode == "Analyze raw flow CSV":
         try:
-            # Load only the model trained locally 
-            model_path = Path("v3_grouped_run1/models.joblib")
-            bundle = joblib.load(model_path)
+            model_path = DEFAULT_MODEL_PATH
+            bundle = load_model_bundle(model_path)
 
-            features = bundle["features"]
-            missing_columns = [
-                col for col in features if col not in df.columns
-            ]
-
-            if missing_columns:
-                st.error(
-                    "Missing required columns: "
-                    + ", ".join(missing_columns)
-                )
-                st.stop()
-
-            #Prepare measurements using the same cleaning as training 
-            measurements = df[features].apply(
-                pd.to_numeric, errors="coerce"
+            measurements, missing_cells = prepare_measurements(
+                df,
+                bundle["features"]
             )
-
-            measurements = measurements.replace(
-                [np.inf, -np.inf], np.nan
-            )
-
-            measurements = measurements.mask(measurements < 0)
-
-            if measurements.isna().all(axis=1).any():
-                st.error("Some rows have no usable measurements.")
-                st.stop()
-
-            missing_cells = int(measurements.isna().sum().sum())
 
             if missing_cells:
                 st.warning(
-                    f"{missing_cells:,} missing or invalid measurement values "
-                    "will used the saved training imputation values."
+                    f"{missing_cells:,} missing or invalid measurement "
+                    "values will use the saved training imputation."
                 )
 
-            #Transform only. Do not retain processing.
             model_version = model_path.stat().st_mtime_ns
-            scores = calculate_scores(measurements, bundle, model_version)
 
-            for name, values, in scores.items():
+            scores = calculate_scores(
+                measurements,
+                bundle,
+                model_version
+            )
+
+            for name, values in scores.items():
                 df[f"{name}_score"] = values
-                df[f"{name}_alert"] = (values > bundle["thresholds"][name])
+                df[f"{name}_alert"] = (
+                    values > bundle["thresholds"][name]
+                )
+
             st.success("Saved models finished analyzing the flows.")
 
-        except FileNotFoundError:
-            st.error(
-                "Model files not found. Check that "
-                "v3_grouped_run1/models.joblib " 
-                "is inside your project folder."
-            )
-            st.stop()
-
-        except Exception as e:
-            st.error(f"Analysis failed: {e}")
+        except Exception as error:
+            st.error(f"Analysis failed: {error}")
             st.stop()
 
     required_columns = [
