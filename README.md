@@ -24,6 +24,22 @@ doesn't require a trained model.
 **Analyze raw flow CSV** requires a locally trained model at
 `v3_grouped_run1/models.joblib`, which is not included in this repository.
 
+## Run with Docker
+
+```bash
+docker build -t network-guard .
+docker run --rm -p 127.0.0.1:8501:8501 network-guard
+```
+
+Open `http://localhost:8501` and upload `demo_scored_flows.csv` under
+**View scored results**.
+
+To analyze raw CSVs, add your locally trained model to the run command:
+
+```bash
+docker run --rm -p 127.0.0.1:8501:8501 -v "$(pwd)/v3_grouped_run1:/app/v3_grouped_run1:ro" network-guard
+```
+
 ## What I learned 
 I evaluated the detectors using CICID2017 network-flow data. Random Forest flagged 231 of 283 attack flows in the held-out Tuesday development splits. With the model and threshold unchanged, it flagged 0 of 18,248 attack flows in the Wednesday sample, which contained different attack types. 
 
