@@ -221,3 +221,7 @@ __marimo__/
 .venv_backup/
 v3_grouped_run1/
 *.joblib
+
+baseline_recorded_run1/
+multiday_development_run1/
+friday_frozen_comparison1/
