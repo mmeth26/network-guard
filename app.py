@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import joblib
 import numpy as np
+import json
 
 from detection import (
     DEFAULT_MODEL_PATH,
@@ -268,4 +269,24 @@ if uploaded_file is not None:
         "Each bar counts flows within a score range. "
         "Higher scores indicate stronger review signals "
         "within the selected detector, not attack probabilities. "
+    )
+
+    # Download alerts as JSON Lines
+    alert_lines = []
+    for row_number, row in df[alerts].iterrows():
+        alert = {
+            "source": "network-guard",
+            "detector": detector,
+            "source_file": uploaded_file.name,
+            "row_number": int(row_number),
+            "score": round(float(row[f"{detector}_score"]), 6),
+            "message": "Network flow flagged for review",
+        }
+        alert_lines.append(json.dumps(alert))
+
+    st.download_button(
+        label="Download JSON alerts",
+        data="".join(line + "\n" for line in alert_lines),
+        file_name=f"{detector}_alerts.jsonl",
+        mime="application/x-ndjson",
     )
