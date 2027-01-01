@@ -1,0 +1,7 @@
+<group name="network_guard,">
+  <rule id="100500" level="7">
+    <decoded_as>json</decoded_as>
+    <field name="source">^network-guard$</field>
+    <description>Network Guard: $(detector) flagged a flow (score $(score))</description>
+  </rule>
+</group>
